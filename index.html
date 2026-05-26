@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Editor Otázek</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; color: #333; margin: 0; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h1, h2 { color: #2c3e50; }
+        button { cursor: pointer; border: none; padding: 10px 15px; border-radius: 5px; font-weight: bold; margin: 5px; font-size: 14px; }
+        .btn-blue { background-color: #3498db; color: white; }
+        .btn-gray { background-color: #95a5a6; color: white; }
+        .btn-green { background-color: #2ecc71; color: white; }
+        .btn-red { background-color: #e74c3c; color: white; }
+        button:hover { opacity: 0.9; }
+        input[type="text"], input[type="email"], input[type="password"], input[type="number"], select, textarea { 
+            width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit;
+        }
+        textarea { resize: vertical; min-height: 80px; }
+        .hidden { display: none !important; }
+        .grid-buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 20px; }
+        .question-item { border: 1px solid #eee; padding: 15px; margin-bottom: 10px; border-radius: 5px; display: flex; justify-content: space-between; align-items: center; background: #fafafa; }
+        .option-row { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; }
+        .check-icon { cursor: pointer; font-size: 20px; user-select: none; }
+        .check-correct { color: #2ecc71; }
+        .check-wrong { color: #e74c3c; }
+        /* Modal */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 30px; border-radius: 8px; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div id="loginSection" class="container">
+    <h2>Přihlášení do administrace</h2>
+    <input type="email" id="emailInput" placeholder="E-mail">
+    <input type="password" id="passwordInput" placeholder="Heslo">
+    <button class="btn-blue" id="loginBtn">Přihlásit se</button>
+    <p id="loginError" style="color: red;"></p>
+</div>
+
+<div id="appSection" class="container hidden">
+    <div id="headerControls" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <button id="backBtn" class="btn-gray hidden">← Zpět</button>
+        <span id="breadcrumb" style="font-weight: bold; color: #7f8c8d;"></span>
+        <button id="logoutBtn" class="btn-red">Odhlásit</button>
+    </div>
+
+    <div id="viewYears">
+        <h2>Zadat nové otázky:</h2>
+        <div class="grid-buttons">
+            <button class="btn-blue year-btn" data-year="2025">Skupina září 2025</button>
+            <button class="btn-blue year-btn" data-year="2026">Skupina září 2026</button>
+            <button class="btn-blue year-btn" data-year="2027">Skupina září 2027</button>
+        </div>
+    </div>
+
+    <div id="viewRounds" class="hidden">
+        <h2 id="roundsTitle">Vyberte kolo</h2>
+        <div class="grid-buttons" id="roundsContainer"></div>
+    </div>
+
+    <div id="viewQuestions" class="hidden">
+        <h2 id="questionsTitle">Otázky</h2>
+        <div id="questionsList"></div>
+        <button id="addNewBtn" class="btn-blue" style="width: 100%; margin-top: 20px;">Přidat novou</button>
+    </div>
+
+    <div id="viewEditor" class="hidden" style="background: white; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
+        <h2>Editor otázek</h2>
+        <label><b>Typ otázky:</b></label>
+        <select id="qType">
+            <option value="" disabled selected>Vyberte typ otázky...</option>
+            <option value="single">Uzavřená otázka s 1 možností</option>
+            <option value="multi">Uzavřená otázka s více možnostmi</option>
+            <option value="open">Otevřená otázka</option>
+            <option value="info">Informační text / hláška</option>
+        </select>
+
+        <div id="editorFields" class="hidden" style="margin-top: 20px;">
+            <div id="fieldQuestion">
+                <label id="labelQuestion"><b>Otázka:</b></label>
+                <textarea id="valQuestion" placeholder="Zadejte text..."></textarea>
+            </div>
+
+            <div id="fieldOptions" class="hidden">
+                <label><b>Možnosti a správná odpověď:</b></label>
+                <div id="optionsContainer"></div>
+                <button id="addOptionBtn" class="btn-gray">Přidat</button>
+            </div>
+
+            <div id="fieldCorrectOpen" class="hidden">
+                <label><b>Správné řešení:</b></label>
+                <textarea id="valCorrectOpen" placeholder="Napište správné řešení..."></textarea>
+            </div>
+
+            <div id="fieldPoints" style="margin-top: 15px;">
+                <label><b>Počet bodů:</b></label>
+                <input type="text" id="valPoints" maxlength="3" style="width: 100px;" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+            </div>
+
+            <div style="margin-top: 30px; display: flex; justify-content: space-between;">
+                <button id="cancelEditorBtn" class="btn-red">Zrušit</button>
+                <button id="saveEditorBtn" class="btn-green">Uložit</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="cancelModal" class="modal-overlay hidden">
+    <div class="modal-content">
+        <h3>Data budou zahozena! Pokračovat?</h3>
+        <button id="modalStayBtn" class="btn-green">Zůstat</button>
+        <button id="modalLeaveBtn" class="btn-red">Pokračovat</button>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+    import { getDatabase, ref, get, set, push, update } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyAoSS2aTrRVJtbw0ITeFqi241RTJFFfW7E",
+        authDomain: "ssitas-testy.firebaseapp.com",
+        databaseURL: "https://ssitas-testy-default-rtdb.firebaseio.com",
+        projectId: "ssitas-testy",
+        storageBucket: "ssitas-testy.firebasestorage.app",
+        messagingSenderId: "504524902398",
+        appId: "1:504524902398:web:59f308b6a3d93c2e18baaf"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    // Stav aplikace
+    let currentYear = null;
+    let currentRound = null;
+    let editingQuestionId = null;
+
+    // DOM Elements
+    const views = { login: document.getElementById('loginSection'), app: document.getElementById('appSection'), years: document.getElementById('viewYears'), rounds: document.getElementById('viewRounds'), questions: document.getElementById('viewQuestions'), editor: document.getElementById('viewEditor') };
+    const backBtn = document.getElementById('backBtn');
+    const breadcrumb = document.getElementById('breadcrumb');
+    
+    // Auth Logic
+    setPersistence(auth, browserLocalPersistence);
+    onAuthStateChanged(auth, (user) => {
+        if (user) { views.login.classList.add('hidden'); views.app.classList.remove('hidden'); checkAndInitDB(); showView('years'); } 
+        else { views.login.classList.remove('hidden'); views.app.classList.add('hidden'); }
+    });
+
+    document.getElementById('loginBtn').addEventListener('click', () => {
+        const email = document.getElementById('emailInput').value;
+        const pass = document.getElementById('passwordInput').value;
+        signInWithEmailAndPassword(auth, email, pass).catch(err => document.getElementById('loginError').innerText = "Chyba přihlášení: Špatný e-mail nebo heslo.");
+    });
+    document.getElementById('logoutBtn').addEventListener('click', () => signOut(auth));
+
+    // Inicializace DB struktury
+    async function checkAndInitDB() {
+        const dbRef = ref(db, 'tests');
+        const snapshot = await get(dbRef);
+        if (!snapshot.exists()) {
+            const initialData = {};
+            ['2025', '2026', '2027'].forEach(year => {
+                initialData[year] = {};
+                for(let i=1; i<=8; i++) initialData[year][`kolo_${i}`] = "";
+            });
+            await set(dbRef, initialData);
+        }
+    }
+
+    // Navigace
+    function showView(viewName) {
+        ['years', 'rounds', 'questions', 'editor'].forEach(v => views[v].classList.add('hidden'));
+        views[viewName].classList.remove('hidden');
+        
+        if(viewName === 'years') { backBtn.classList.add('hidden'); breadcrumb.innerText = "Výběr roku"; currentYear = null; currentRound = null; }
+        else if(viewName === 'rounds') { backBtn.classList.remove('hidden'); backBtn.onclick = () => showView('years'); breadcrumb.innerText = `Skupina září ${currentYear}`; }
+        else if(viewName === 'questions') { backBtn.classList.remove('hidden'); backBtn.onclick = () => showView('rounds'); breadcrumb.innerText = `${currentYear} > Kolo ${currentRound.split('_')[1]}`; loadQuestions(); }
+        else if(viewName === 'editor') { backBtn.classList.remove('hidden'); backBtn.onclick = confirmCancel; breadcrumb.innerText = editingQuestionId ? "Úprava otázky" : "Nová otázka"; }
+    }
+
+    // Obsluha Výběru Roku a Kola
+    document.querySelectorAll('.year-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            currentYear = e.target.getAttribute('data-year');
+            const rContainer = document.getElementById('roundsContainer');
+            rContainer.innerHTML = '';
+            for(let i=1; i<=8; i++) {
+                const b = document.createElement('button');
+                b.className = 'btn-blue'; b.innerText = `${i}. Kolo`;
+                b.onclick = () => { currentRound = `kolo_${i}`; showView('questions'); };
+                rContainer.appendChild(b);
+            }
+            showView('rounds');
+        });
+    });
+
+    // Načtení otázek
+    async function loadQuestions() {
+        const qList = document.getElementById('questionsList');
+        qList.innerHTML = 'Načítám...';
+        const snapshot = await get(ref(db, `tests/${currentYear}/${currentRound}`));
+        qList.innerHTML = '';
+        
+        if (!snapshot.exists() || Object.keys(snapshot.val()).length === 0 || typeof snapshot.val() !== 'object') {
+            qList.innerHTML = '<p>Nejsou tu žádné otázky</p>';
+            return;
+        }
+
+        const data = snapshot.val();
+        for (let id in data) {
+            const q = data[id];
+            const div = document.createElement('div');
+            div.className = 'question-item';
+            div.innerHTML = `<div><strong>${q.typ_otazky}</strong><br>${q.otazka ? q.otazka.substring(0,50)+'...' : 'Info' } (${q.pocet_bodu} b.)</div>`;
+            const editBtn = document.createElement('button');
+            editBtn.innerHTML = '✏️ Upravit'; editBtn.className = 'btn-gray';
+            editBtn.onclick = () => openEditor(id, q);
+            div.appendChild(editBtn);
+            qList.appendChild(div);
+        }
+    }
+
+    // EDITOR LOGIKA
+    const qType = document.getElementById('qType');
+    const editorFields = document.getElementById('editorFields');
+    
+    document.getElementById('addNewBtn').onclick = () => openEditor(null, null);
+
+    function openEditor(id, data) {
+        editingQuestionId = id;
+        qType.value = ""; editorFields.classList.add('hidden');
+        document.getElementById('valQuestion').value = "";
+        document.getElementById('valCorrectOpen').value = "";
+        document.getElementById('valPoints').value = "";
+        document.getElementById('optionsContainer').innerHTML = "";
+        
+        if(data) {
+            qType.value = data.typ_otazky_id;
+            updateEditorFields();
+            document.getElementById('valQuestion').value = data.otazka || data.informace || "";
+            document.getElementById('valPoints').value = data.pocet_bodu;
+            if(data.typ_otazky_id === 'open') document.getElementById('valCorrectOpen').value = data.spravne_reseni;
+            if(data.moznosti) {
+                data.moznosti.forEach(m => addOptionRow(m.text, m.isCorrect));
+            }
+        }
+        showView('editor');
+    }
+
+    qType.addEventListener('change', updateEditorFields);
+
+    function updateEditorFields() {
+        editorFields.classList.remove('hidden');
+        const t = qType.value;
+        const fQ = document.getElementById('fieldQuestion');
+        const fOpt = document.getElementById('fieldOptions');
+        const fOpen = document.getElementById('fieldCorrectOpen');
+        const lQ = document.getElementById('labelQuestion');
+
+        fQ.classList.remove('hidden'); fOpt.classList.add('hidden'); fOpen.classList.add('hidden');
+        
+        if(t === 'info') { lQ.innerHTML = "<b>Informace:</b>"; } 
+        else { lQ.innerHTML = "<b>Otázka:</b>"; }
+
+        if(t === 'single' || t === 'multi') { fOpt.classList.remove('hidden'); if(document.getElementById('optionsContainer').children.length === 0) addOptionRow(); }
+        if(t === 'open') { fOpen.classList.remove('hidden'); }
+    }
+
+    // Přidávání možností
+    document.getElementById('addOptionBtn').onclick = () => addOptionRow();
+
+    function addOptionRow(text = "", isCorrect = false) {
+        const cont = document.getElementById('optionsContainer');
+        const row = document.createElement('div'); row.className = 'option-row';
+        const icon = document.createElement('span'); 
+        icon.className = `check-icon ${isCorrect ? 'check-correct' : 'check-wrong'}`;
+        icon.innerHTML = isCorrect ? '✔️' : '❌';
+        
+        icon.onclick = () => {
+            if(qType.value === 'single') { // Reset ostatních u single choice
+                cont.querySelectorAll('.check-icon').forEach(i => { i.innerHTML = '❌'; i.className = 'check-icon check-wrong'; i.dataset.correct = "false"; });
+            }
+            const nowCorrect = icon.innerHTML === '❌';
+            icon.innerHTML = nowCorrect ? '✔️' : '❌';
+            icon.className = `check-icon ${nowCorrect ? 'check-correct' : 'check-wrong'}`;
+            icon.dataset.correct = nowCorrect;
+        };
+        icon.dataset.correct = isCorrect;
+
+        const inp = document.createElement('textarea'); inp.value = text;
+        inp.style.height = '40px'; inp.style.minHeight = '40px'; inp.style.margin = '0';
+
+        row.appendChild(icon); row.appendChild(inp); cont.appendChild(row);
+    }
+
+    // Ukládání
+    document.getElementById('saveEditorBtn').onclick = async () => {
+        const typeId = qType.value;
+        const textQ = document.getElementById('valQuestion').value;
+        const points = document.getElementById('valPoints').value;
+        if(!typeId || !textQ || !points) return alert("Vyplňte všechna pole!");
+
+        const typeNames = { 'single':'Uzavřená otázka s 1 možností', 'multi':'Uzavřená otázka s více možnostmi', 'open':'Otevřená otázka', 'info':'Informační text / hláška' };
+        
+        let payload = { typ_otazky_id: typeId, typ_otazky: typeNames[typeId], pocet_bodu: parseInt(points) };
+        if(typeId === 'info') payload.informace = textQ; else payload.otazka = textQ;
+
+        if(typeId === 'single' || typeId === 'multi') {
+            const opts = [];
+            document.getElementById('optionsContainer').querySelectorAll('.option-row').forEach(row => {
+                opts.push({ text: row.querySelector('textarea').value, isCorrect: row.querySelector('.check-icon').dataset.correct === "true" });
+            });
+            payload.moznosti = opts;
+        }
+        if(typeId === 'open') payload.spravne_reseni = document.getElementById('valCorrectOpen').value;
+
+        const dbRef = ref(db, `tests/${currentYear}/${currentRound}`);
+        if(editingQuestionId) await update(ref(db, `tests/${currentYear}/${currentRound}/${editingQuestionId}`), payload);
+        else await push(dbRef, payload);
+
+        showView('questions');
+    };
+
+    // Zrušení
+    const modal = document.getElementById('cancelModal');
+    function confirmCancel() { modal.classList.remove('hidden'); }
+    document.getElementById('cancelEditorBtn').onclick = confirmCancel;
+    document.getElementById('modalStayBtn').onclick = () => modal.classList.add('hidden');
+    document.getElementById('modalLeaveBtn').onclick = () => { modal.classList.add('hidden'); showView('questions'); };
+
+</script>
+</body>
+</html>
